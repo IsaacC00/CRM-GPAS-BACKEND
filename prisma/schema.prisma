@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  //relacion
+  orders    Order[]   @relation("UserOrders") // órdenes que maneja
+}
+
+enum Role {
+  ADMIN
+  MECHANIC
+  USER
+}
+
+model Client {
+  id        Int       @id @default(autoincrement())
+  name      String
+  phone     String?
+  email     String?   @unique
+  address   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  vehicles  Vehicle[]
+  orders    Order[]
+}
+
+model Vehicle {
+  id        Int       @id @default(autoincrement())
+  clientId  Int
+  brand     String
+  model     String
+  year      Int?
+  plate     String    @unique
+
+  client    Client    @relation(fields: [clientId], references: [id])
+  orders    Order[]
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  clientId    Int
+  vehicleId   Int
+  userId      Int?
+  status      OrderStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  client      Client      @relation(fields: [clientId], references: [id])
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id])
+  user        User?       @relation("UserOrders", fields: [userId], references: [id])
+  details     OrderDetail[]
+}
+
+enum OrderStatus {
+  PENDING
+  IN_PROGRESS
+  FINISHED
+  DELIVERED
+}
+
+model OrderDetail {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  serviceId  Int?
+  productId  Int?
+  quantity   Int
+  price      Float
+
+  order      Order    @relation(fields: [orderId], references: [id])
+  service    Service? @relation(fields: [serviceId], references: [id])
+  product    Product? @relation(fields: [productId], references: [id])
+}
+
+model Service {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  basePrice   Float
+  details     OrderDetail[]
+}
+
+model Product {
+  id          Int        @id @default(autoincrement())
+  name        String
+  description String?
+  stock       Int
+  costPrice   Float
+  salePrice   Float
+  details     OrderDetail[]
+  movements   InventoryMovement[]
+}
+
+model InventoryMovement {
+  id         Int             @id @default(autoincrement())
+  productId  Int
+  type       MovementType
+  quantity   Int
+  reference  String? // ej: factura externa o id_orden
+  createdAt  DateTime        @default(now())
+
+  product    Product         @relation(fields: [productId], references: [id])
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUST
+}
